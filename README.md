@@ -1,0 +1,50 @@
+# Lantern
+
+A small native macOS app that shows where disk space hides: app data in `~/Library/Application Support`, buried
+caches, `node_modules`, package manager stores, wallpaper videos and more. Biggest first, and you can open any folder.
+
+- **Rebuildable**: apps or tools can recreate or download it again.
+- **Look first**: may hold your real data, so check before removing anything.
+- **View only**: Lantern shows the size but won't remove it. The description says what to use instead.
+
+Items only ever go to the Trash, after you confirm. Lantern refuses anything outside its listed spots and Apple's own
+data. Space is freed when you empty the Trash. It makes no network requests.
+
+## Install
+
+Requires macOS 14 or later (Apple Silicon or Intel) and the [GitHub CLI](https://cli.github.com), logged in.
+Quit Lantern first if it's running. The same command installs and updates.
+
+```sh
+gh release download --repo itsadityap/lantern --pattern 'Lantern-*.zip' --clobber -O /tmp/Lantern.zip \
+  && rm -rf /Applications/Lantern.app \
+  && ditto -x -k /tmp/Lantern.zip /Applications \
+  && open /Applications/Lantern.app
+```
+
+Lantern isn't notarized by Apple. If you download the zip in a browser, macOS blocks the first launch: open
+**System Settings → Privacy & Security** and click **Open Anyway**.
+
+For complete sizes, allow Lantern under **Privacy & Security → Full Disk Access**. You may need to do this again after an update.
+
+## Good to know
+
+- Spots can overlap, so don't add the sizes up.
+- Files shared between folders (APFS clones, hard links) can free less space than shown.
+- Project build folders are only searched for in `~/Developer`. The list of spots is in `Sources/Lantern/Spots.swift`.
+
+## Build
+
+```sh
+./build.sh                   # universal build/Lantern.app, runs the self-test
+swift scripts/icon.swift     # redraws AppIcon.icns
+build/Lantern.app/Contents/MacOS/Lantern --scan   # sizes in the terminal, read-only
+```
+
+## Release
+
+```sh
+VERSION=x.y.z ./build.sh     # after committing
+git tag -a vx.y.z -m "Lantern x.y.z" && git push origin main vx.y.z
+gh release create vx.y.z dist/Lantern-x.y.z.zip dist/Lantern-x.y.z.zip.sha256 --title "Lantern x.y.z" --notes "..."
+```
