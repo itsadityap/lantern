@@ -1,8 +1,8 @@
 import AppKit
 import Observation
 
-/// Updates Lantern from GitHub Releases using the GitHub CLI (`gh`), so it works whether the
-/// repo is public or private. Files downloaded by `gh` aren't quarantined, so the new version opens without a Gatekeeper prompt.
+/// Updates Lantern from GitHub Releases. Downloads directly, and falls back to the GitHub CLI (`gh`) if that fails,
+/// which also covers a private repo. Neither route quarantines the file, so the new version opens without a Gatekeeper prompt.
 @MainActor @Observable
 final class Updater {
     struct Release: Equatable {
@@ -44,7 +44,7 @@ final class Updater {
         guard state != .installing else { return available }
         state = .checking
         do {
-            let output = try await Self.gh(["api", "repos/\(Self.repo)/releases/latest"])
+            let output = try await Self.latestRelease()
             let json = try JSONSerialization.jsonObject(with: output) as? [String: Any] ?? [:]
             let tag = json["tag_name"] as? String ?? ""
             let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
@@ -81,7 +81,7 @@ final class Updater {
         defer { try? FileManager.default.removeItem(at: work) }
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
 
-        _ = try await Self.gh(["release", "download", release.tag, "--repo", Self.repo, "--pattern", release.asset, "--dir", work.path])
+        try await Self.download(release, to: work)
         let unpacked = work.appendingPathComponent("unpacked")
         try await Self.run("/usr/bin/ditto", ["-x", "-k", work.appendingPathComponent(release.asset).path, unpacked.path])
         let new = unpacked.appendingPathComponent("Lantern.app")
@@ -165,14 +165,46 @@ final class Updater {
         return false
     }
 
+    // MARK: GitHub
+
+    private static func latestRelease() async throws -> Data {
+        do {
+            var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!)
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try requireOK(response)
+            return data
+        } catch {
+            guard ghPath != nil else { throw error }
+            return try await gh(["api", "repos/\(repo)/releases/latest"])
+        }
+    }
+
+    private static func download(_ release: Release, to folder: URL) async throws {
+        let file = folder.appendingPathComponent(release.asset)
+        do {
+            let url = URL(string: "https://github.com/\(repo)/releases/download")!
+                .appendingPathComponent(release.tag).appendingPathComponent(release.asset)
+            let (temp, response) = try await URLSession.shared.download(from: url)
+            try requireOK(response)
+            try FileManager.default.moveItem(at: temp, to: file)
+        } catch {
+            guard ghPath != nil else { throw error }
+            _ = try await gh(["release", "download", release.tag, "--repo", repo, "--pattern", release.asset, "--dir", folder.path])
+        }
+    }
+
+    private static func requireOK(_ response: URLResponse) throws {
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw UpdateError("GitHub answered with an error (\(code)). Try again later.") }
+    }
+
     // MARK: Running tools
 
     static let ghPath = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"].first { FileManager.default.isExecutableFile(atPath: $0) }
 
     private static func gh(_ args: [String]) async throws -> Data {
-        guard let ghPath else {
-            throw UpdateError("Updates need the GitHub CLI. Install it with `brew install gh`, then run `gh auth login`.")
-        }
+        guard let ghPath else { throw UpdateError("The GitHub CLI isn't installed.") }
         do {
             return try await run(ghPath, args)
         } catch let error as UpdateError where error.message.contains("auth login") || error.message.contains("HTTP 401") {

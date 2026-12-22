@@ -14,8 +14,13 @@ data. Space is freed when you empty the Trash. The only network use is checking 
 
 ## Install
 
-Requires macOS 14 or later (Apple Silicon or Intel) and the [GitHub CLI](https://cli.github.com), logged in.
-Quit Lantern first if it's running. The same command installs and updates.
+Requires macOS 14 or later (Apple Silicon or Intel).
+
+**Download:** get `Lantern-x.y.z.zip` from the [latest release](https://github.com/itsadityap/lantern/releases/latest),
+unzip it and move Lantern to **Applications**. Lantern isn't notarized by Apple, so macOS blocks the first launch: open
+**System Settings → Privacy & Security** and click **Open Anyway**.
+
+**Or with the [GitHub CLI](https://cli.github.com)**, logged in, which skips that step. Quit Lantern first if it's running.
 
 ```sh
 gh release download --repo itsadityap/lantern --pattern 'Lantern-*.zip' --clobber -O /tmp/Lantern.zip \
@@ -24,14 +29,11 @@ gh release download --repo itsadityap/lantern --pattern 'Lantern-*.zip' --clobbe
   && open /Applications/Lantern.app
 ```
 
-Lantern isn't notarized by Apple. If you download the zip in a browser, macOS blocks the first launch: open
-**System Settings → Privacy & Security** and click **Open Anyway**.
-
 ### Updates
 
 Lantern checks for a new release when it starts and every 6 hours (or choose **Lantern → Check for Updates…**).
-When one is out, an **Update to x.y.z** button appears in the toolbar. It downloads the release with `gh`, checks its
-signature, bundle ID and version, replaces the app and reopens it. If a check fails, your current version stays.
+When one is out, an **Update to x.y.z** button appears in the toolbar. It downloads the release from GitHub
+(using `gh` only if the direct download fails), checks its signature, bundle ID and version, replaces the app and reopens it. If a check fails, your current version stays.
 
 For complete sizes, allow Lantern under **Privacy & Security → Full Disk Access**. You may need to do this again after an update.
 
