@@ -16,8 +16,16 @@ enum Main {
 }
 
 struct LanternApp: App {
+    @State private var updater = Updater()
+
     var body: some Scene {
-        Window("Lantern", id: "main") { ContentView().frame(minWidth: 820, minHeight: 520) }
+        Window("Lantern", id: "main") {
+            ContentView().environment(updater).frame(minWidth: 820, minHeight: 520)
+                .onAppear { updater.startChecking() }
+        }
+        .commands {
+            CommandGroup(after: .appInfo) { Button("Check for Updates…") { updater.checkFromMenu() } }
+        }
     }
 }
 
@@ -94,6 +102,7 @@ struct Badge: View {
 
 struct ContentView: View {
     @StateObject private var m = Model()
+    @Environment(Updater.self) private var updater
     @State private var pending: URL?
 
     var body: some View {
@@ -113,6 +122,12 @@ struct ContentView: View {
             else { ContentUnavailableView("Pick a hiding spot", systemImage: "internaldrive", description: Text("Biggest first. Sizes can overlap, so don't add them up.")) }
         }
         .toolbar {
+            if updater.state == .installing {
+                HStack { ProgressView().controlSize(.small); Text("Updating…") }
+            } else if let release = updater.available {
+                Button("Update to \(release.version)", systemImage: "arrow.down.circle") { updater.confirm(release) }
+                    .labelStyle(.titleAndIcon)
+            }
             Button("Rescan", systemImage: "arrow.clockwise") { Task { await m.scan() }; m.load() }.disabled(m.scanning)
         }
         .task { await m.scan() }

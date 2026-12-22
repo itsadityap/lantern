@@ -35,5 +35,6 @@ func selftest() {
     check(!canTrash(at("AddressBook"), in: open), "contacts refused")
     check(canTrash(nm, in: search) && !canTrash(at("p"), in: search), "search spot limited to matches")
     check(contents(of: root, in: search)?.map(\.label) == ["p/node_modules"], "search finds match")
+    check(Updater.isNewer("1.0.10", than: "1.0.9") && !Updater.isNewer("1.0", than: "1.0.0") && !Updater.isNewer("1.0.0", than: "1.1.0"), "version compare")
     print("selftest ok")
 }

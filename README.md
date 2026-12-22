@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="Lantern logo" width="128">
+
 # Lantern
 
 A small native macOS app that shows where disk space hides: app data in `~/Library/Application Support`, buried
@@ -8,7 +10,7 @@ caches, `node_modules`, package manager stores, wallpaper videos and more. Bigge
 - **View only**: Lantern shows the size but won't remove it. The description says what to use instead.
 
 Items only ever go to the Trash, after you confirm. Lantern refuses anything outside its listed spots and Apple's own
-data. Space is freed when you empty the Trash. It makes no network requests.
+data. Space is freed when you empty the Trash. The only network use is checking GitHub for updates.
 
 ## Install
 
@@ -24,6 +26,12 @@ gh release download --repo itsadityap/lantern --pattern 'Lantern-*.zip' --clobbe
 
 Lantern isn't notarized by Apple. If you download the zip in a browser, macOS blocks the first launch: open
 **System Settings → Privacy & Security** and click **Open Anyway**.
+
+### Updates
+
+Lantern checks for a new release when it starts and every 6 hours (or choose **Lantern → Check for Updates…**).
+When one is out, an **Update to x.y.z** button appears in the toolbar. It downloads the release with `gh`, checks its
+signature, bundle ID and version, replaces the app and reopens it. If a check fails, your current version stays.
 
 For complete sizes, allow Lantern under **Privacy & Security → Full Disk Access**. You may need to do this again after an update.
 
@@ -48,3 +56,6 @@ VERSION=x.y.z ./build.sh     # after committing
 git tag -a vx.y.z -m "Lantern x.y.z" && git push origin main vx.y.z
 gh release create vx.y.z dist/Lantern-x.y.z.zip dist/Lantern-x.y.z.zip.sha256 --title "Lantern x.y.z" --notes "..."
 ```
+
+Keep the asset name `Lantern-<version>.zip` and don't mark it as a pre-release: the updater relies on both.
+Anyone who can publish a release here can ship an update, so keep release access tight.
