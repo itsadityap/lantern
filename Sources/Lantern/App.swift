@@ -56,7 +56,9 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).disabled(m.clearing)
         }
         .foregroundStyle(.white)
+        .background(TitleBarArea())
         .background(Glow(section: m.section, done: m.outcome != nil))
+        .overlay(alignment: .top) { TitleBarArea().frame(height: 40) }
         .overlay(alignment: .topTrailing) { updateButton.padding(.trailing, 16).padding(.top, 8) }
         .ignoresSafeArea()
         .confirmationDialog("Move \(m.pending.count == 1 ? "“\(m.pending[0].item.label)”" : "\(m.pending.count) items") (\(fileSize(Model.sum(m.pending)))) to the Trash?",
@@ -105,5 +107,23 @@ struct Sidebar: View {
         .padding(.horizontal, 14).padding(.top, 58).padding(.bottom, 20)
         .frame(width: 212).background(.black.opacity(0.26))
         .disabled(m.clearing)
+    }
+}
+
+/// Acts as the hidden title bar: double-click fills the screen (per the system setting), drag moves the window.
+struct TitleBarArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Area() }
+    func updateNSView(_ v: NSView, context: Context) {}
+
+    final class Area: NSView {
+        override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            guard event.clickCount == 2 else { return window.performDrag(with: event) }
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+            case "Minimize": window.performMiniaturize(nil)
+            case "None": break
+            default: window.performZoom(nil)
+            }
+        }
     }
 }
