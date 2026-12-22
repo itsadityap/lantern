@@ -118,6 +118,27 @@ func fileSize(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .fil
     }
 }
 
+/// What is ticked after a click. Plain and Command click flip one item. Shift gives everything from the last
+/// clicked item (`anchor`) to this one the anchor's state, and Command-Shift always ticks that range.
+func ticks(_ on: Set<String>, clicking id: String, anchor: String?, order: [String], shift: Bool, command: Bool) -> Set<String> {
+    guard shift, let anchor, let a = order.firstIndex(of: anchor), let b = order.firstIndex(of: id) else { return on.symmetricDifference([id]) }
+    let range = order[min(a, b)...max(a, b)]
+    return command || on.contains(anchor) ? on.union(range) : on.subtracting(range)
+}
+
+/// Remembers the last clicked row of a list and reads the keys held during a click.
+struct Ticker {
+    private(set) var anchor: String?
+    static var keys: NSEvent.ModifierFlags { NSApp.currentEvent?.modifierFlags ?? [] }
+
+    mutating func click(_ id: String, on: Set<String>, order: [String]) -> Set<String> {
+        let shift = Self.keys.contains(.shift)
+        let new = ticks(on, clicking: id, anchor: anchor, order: order, shift: shift, command: Self.keys.contains(.command))
+        if !shift || anchor.map(order.contains) != true { anchor = id }   // Shift keeps its starting point, as in Finder
+        return new
+    }
+}
+
 /// A folder being looked at: used by App data, More places and the Space map.
 @MainActor final class Browser: ObservableObject {
     @Published var spot: Spot?

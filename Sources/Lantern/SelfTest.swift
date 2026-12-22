@@ -43,6 +43,14 @@ func selftest() {
     let stop = StopToken(); stop.stop()
     check(findDirs(["node_modules"], under: root, stop).isEmpty, "stop ends a scan")
 
+    let rows = ["a", "b", "c", "d", "e"]
+    func tick(_ on: Set<String>, _ id: String, _ anchor: String?, _ shift: Bool, _ cmd: Bool) -> Set<String> { ticks(on, clicking: id, anchor: anchor, order: rows, shift: shift, command: cmd) }
+    check(tick(["a"], "c", "a", false, false) == ["a", "c"] && tick(["a", "c"], "c", "a", false, true) == ["a"], "click and command-click flip one")
+    check(tick(["b"], "d", "b", true, false) == ["b", "c", "d"] && tick(["d"], "b", "d", true, false) == ["b", "c", "d"], "shift ticks a range both ways")
+    check(tick(["a", "c", "e"], "d", "b", true, false) == ["a", "e"], "shift unticks from an unticked start")
+    check(tick(["a"], "d", "b", true, true) == ["a", "b", "c", "d"], "command-shift always adds")
+    check(tick([], "b", nil, true, false) == ["b"] && tick([], "b", "gone", true, false) == ["b"], "shift without a start flips one")
+
     let area = CGSize(width: 900, height: 540)
     let circles = pack([8.7, 5.8, 3.6, 3.5, 2, 1.5, 1.3, 0.85, 0.5, 0], in: area)
     check(circles.count == 10, "all bubbles placed")

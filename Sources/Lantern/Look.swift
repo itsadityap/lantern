@@ -101,6 +101,17 @@ struct Orb: View {
     }
 }
 
+extension View {
+    /// Command-Delete. Mac keyboards send character 127 for Delete, but SwiftUI's `.delete` only matches 8, so listen for both.
+    func commandDelete(_ action: @escaping () -> Void) -> some View {
+        background {
+            ForEach(["\u{8}", "\u{7f}"], id: \.self) { key in
+                Button("", action: action).keyboardShortcut(KeyEquivalent(Character(key)), modifiers: .command)
+            }.opacity(0).accessibilityHidden(true)
+        }
+    }
+}
+
 struct Pill: ButtonStyle {
     var strong = false
     func makeBody(configuration: Configuration) -> some View {

@@ -20,6 +20,8 @@ caches, `node_modules`, package manager stores, wallpaper videos and more. Bigge
 - **Space map** draws folders as bubbles sized by the space they use.
 - **More places** covers Downloads, Homebrew, Ollama and other spots.
 
+In lists, click a row to tick it, ⇧-click to give a range the same tick, ⌘⇧-click to add a range, and press ⌘⌫ to clear.
+
 Each item has a label:
 
 - **Rebuildable**: apps or tools can recreate or download it again.

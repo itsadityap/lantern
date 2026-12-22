@@ -86,7 +86,7 @@ struct ResultsView: View {
                         Spacer(); Image(systemName: "chevron.right")
                     }.padding(.horizontal, 22).frame(height: 78).background(RoundedRectangle(cornerRadius: 22).fill(.black.opacity(0.3))).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                Orb(title: "Clear", detail: fileSize(Model.sum(chosen))) { m.pending = chosen }.disabled(chosen.isEmpty)
+                Orb(title: "Clear", detail: fileSize(Model.sum(chosen))) { m.pending = chosen }.commandDelete { m.pending = chosen }.disabled(chosen.isEmpty)
             }.padding(.trailing, 10)
         }.padding(.horizontal, 40).padding(.top, 46).padding(.bottom, 28)
     }
@@ -131,6 +131,7 @@ struct ReviewView: View {
     @ObservedObject var m: Model
     let title: String
     let kinds: [Kind]
+    @State private var ticker = Ticker()
 
     var body: some View {
         if m.phase != .results {
@@ -141,6 +142,8 @@ struct ReviewView: View {
             }
         } else {
             let shown = kinds.filter { m.total([$0]) > 0 }, chosen = m.chosen(shown)
+            let rows = shown.map { k in (k, m.picks(k).sorted { $0.item.size.bytes > $1.item.size.bytes }) }
+            let order = rows.flatMap { $0.1.map(\.item.id) }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(titleFont).accessibilityAddTraits(.isHeader)
@@ -148,24 +151,30 @@ struct ReviewView: View {
                 }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(shown) { k in
-                            let all = m.picks(k), on = m.chosen([k]).count
+                        ForEach(rows, id: \.0.id) { k, all in
+                            let on = m.chosen([k]).count
                             HStack(spacing: 10) {
                                 Check(state: on == 0 ? .off : on == all.count ? .on : .some, label: "all \(k.name)") { m.toggle(all) }
                                 Text(k.name).font(.system(size: 19, weight: .bold))
                                 Spacer()
                                 Text(fileSize(m.total([k]))).font(.system(size: 17, weight: .bold)).monospacedDigit()
                             }.padding(.top, 18).padding(.bottom, 6)
-                            ForEach(all.sorted { $0.item.size.bytes > $1.item.size.bytes }, id: \.item.id) { p in
-                                ItemRow(item: p.item, on: !m.off.contains(p.item.id), note: p.spot.whole ? p.spot.why : nil, toggle: { m.toggle([p]) })
+                            ForEach(all, id: \.item.id) { p in
+                                ItemRow(item: p.item, on: !m.off.contains(p.item.id), note: p.spot.whole ? p.spot.why : nil, toggle: {
+                                    let on = ticker.click(p.item.id, on: Set(order).subtracting(m.off), order: order)
+                                    m.off = m.off.subtracting(order).union(Set(order).subtracting(on))
+                                })
                             }
                         }
                     }.padding(.trailing, 14)
                 }
                 HStack {
-                    Text("\(chosen.count) items selected").font(.system(size: 15)).foregroundStyle(Color.soft)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(chosen.count) items selected").font(.system(size: 15))
+                        Text("⇧-click to change a range. ⌘⌫ to clear.").font(.system(size: 13))
+                    }.foregroundStyle(Color.soft)
                     Spacer()
-                    Orb(title: "Clear", detail: fileSize(Model.sum(chosen)), size: 96) { m.pending = chosen }.disabled(chosen.isEmpty)
+                    Orb(title: "Clear", detail: fileSize(Model.sum(chosen)), size: 96) { m.pending = chosen }.commandDelete { m.pending = chosen }.disabled(chosen.isEmpty)
                 }.padding(.trailing, 10)
             }.padding(.horizontal, 40).padding(.top, 46).padding(.bottom, 26)
         }
@@ -184,22 +193,25 @@ struct ItemRow: View {
         HStack(spacing: 10) {
             if let toggle { Check(state: on ? .on : .off, label: item.label, action: toggle) }
             else { Image(systemName: "lock").frame(width: 34).foregroundStyle(Color.soft).accessibilityLabel("Can't be removed here") }
-            Image(systemName: item.isDir ? "folder.fill" : "doc.fill").foregroundStyle(.white.opacity(0.75)).frame(width: 20)
+            Image(systemName: item.isDir ? "folder.fill" : "doc.fill").foregroundStyle(.white.opacity(0.75)).frame(width: 20).allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 10) {
-                    if let open { Button(action: open) { HStack(spacing: 5) { Text(item.label); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)) }.contentShape(Rectangle()) }.buttonStyle(.plain).help("Look inside") }
-                    else { Text(item.label) }
-                    if let tag { Label(tag.0, systemImage: tag.1).font(.system(size: 12, weight: .medium)).foregroundStyle(tag.2).fixedSize() }
+                    if let open { Button { if let toggle, !Ticker.keys.isDisjoint(with: [.shift, .command]) { toggle() } else { open() } } label: { HStack(spacing: 5) { Text(item.label); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)) }.contentShape(Rectangle()) }.buttonStyle(.plain).help("Look inside") }
+                    else { Text(item.label).allowsHitTesting(false) }
+                    if let tag { Label(tag.0, systemImage: tag.1).font(.system(size: 12, weight: .medium)).foregroundStyle(tag.2).fixedSize().allowsHitTesting(false) }
                 }.font(.system(size: 15, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                if let note { Text(LocalizedStringKey(note)).font(.system(size: 13)).foregroundStyle(Color.soft).lineLimit(2) }
+                if let note { Text(LocalizedStringKey(note)).font(.system(size: 13)).foregroundStyle(Color.soft).lineLimit(2).allowsHitTesting(false) }
             }
             Spacer(minLength: 12)
-            Text(item.size.text).font(.system(size: 15, weight: .semibold)).monospacedDigit().fixedSize()
+            Text(item.size.text).font(.system(size: 15, weight: .semibold)).monospacedDigit().fixedSize().allowsHitTesting(false)
             Button { reveal(item.url) } label: { Image(systemName: "magnifyingglass").frame(width: 28, height: 28).contentShape(Rectangle()) }
                 .buttonStyle(.plain).help("Show in Finder").accessibilityLabel("Show \(item.label) in Finder")
         }
         .padding(.vertical, 5).frame(minHeight: 46)
         .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+        
+        // A real button behind the row: tap gestures don't fire while Shift is held. The texts let clicks through to it.
+        .background { if let toggle { Button(action: toggle) { Color.clear.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityHidden(true) } }
     }
 }
 
@@ -231,9 +243,11 @@ struct FolderPane<Icon: View>: View {
     @ObservedObject var b: Browser
     let title: String, why: String
     @ViewBuilder let icon: Icon
+    @State private var ticker = Ticker()
 
     var body: some View {
         let picks = b.picks
+        let order = (b.items ?? []).filter { i in b.spot.map { canTrash(i.url, in: $0) } ?? false }.map(\.id)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 18) {
                 icon
@@ -248,7 +262,7 @@ struct FolderPane<Icon: View>: View {
                     ForEach(b.items ?? []) { item in
                         let allowed = b.spot.map { canTrash(item.url, in: $0) } ?? false
                         ItemRow(item: item, on: b.picked.contains(item.id), tag: tag(item, allowed),
-                                toggle: allowed ? { b.picked.formSymmetricDifference([item.id]) } : nil,
+                                toggle: allowed ? { b.picked = ticker.click(item.id, on: b.picked, order: order) } : nil,
                                 open: item.isDir ? { b.open(item.url) } : nil)
                     }
                 }.padding(.trailing, 14)
@@ -260,11 +274,11 @@ struct FolderPane<Icon: View>: View {
             }
             HStack {
                 VStack(alignment: .leading, spacing: 8) {
-                    if b.spot?.verdict == .viewOnly { Text("Lantern only shows this one.") } else { Text("Quit the app before clearing its data.") }
+                    if b.spot?.verdict == .viewOnly { Text("Lantern only shows this one.") } else { Text("Quit the app before clearing its data. ⇧-click to change a range.") }
                     if let here = b.trail.last { Button("Show in Finder") { reveal(here) }.buttonStyle(Pill()) }
                 }.font(.system(size: 14)).foregroundStyle(Color.soft)
                 Spacer()
-                if b.spot?.verdict != .viewOnly { Orb(title: "Clear", detail: fileSize(Model.sum(picks)), size: 96) { m.pending = picks }.disabled(picks.isEmpty) }
+                if b.spot?.verdict != .viewOnly { Orb(title: "Clear", detail: fileSize(Model.sum(picks)), size: 96) { m.pending = picks }.commandDelete { m.pending = picks }.disabled(picks.isEmpty) }
             }.padding(.trailing, 10)
         }.padding(.horizontal, 32).padding(.top, 46).padding(.bottom, 26)
     }
