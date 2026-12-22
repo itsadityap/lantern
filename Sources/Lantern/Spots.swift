@@ -77,3 +77,28 @@ func canTrash(_ url: URL, in spot: Spot) -> Bool {
     if !spot.find.isEmpty, !parts.contains(where: { p in spot.find.contains { $0.lowercased() == p } }) { return false }
     return !parts.contains { $0.hasPrefix("com.apple.") } && !appleNames.contains(parts[0])
 }
+
+/// A card on the results screen: one or more rebuildable spots shown together.
+struct Kind: Identifiable {
+    let name: String, icon: String, color: UInt32, what: String
+    let spotNames: [String]
+    let developer: Bool
+    var id: String { name }
+    var spots: [Spot] { Lantern.spots.filter { spotNames.contains($0.name) } }
+}
+
+let kinds: [Kind] = [
+    Kind(name: "Package downloads", icon: "shippingbox", color: 0xFF8F5A, what: "Bun, npm, pnpm and other package managers",
+         spotNames: ["npm cache", "npx packages", "Bun cache", "pnpm store", "Gradle caches"], developer: true),
+    Kind(name: "Project build folders", icon: "hammer", color: 0xFF7F8C, what: "node_modules, .build, .next and .venv",
+         spotNames: ["Project build folders"], developer: true),
+    Kind(name: "App caches", icon: "square.stack.3d.up", color: 0xFFC04D, what: "Browsers, chat apps, editors and old updaters",
+         spotNames: ["App caches", "Caches inside App Support", "Logs"], developer: false),
+    Kind(name: "Wallpaper videos", icon: "play.rectangle", color: 0xF08AC0, what: "4K clips for moving wallpapers",
+         spotNames: ["Aerial wallpaper videos"], developer: false),
+    Kind(name: "Xcode leftovers", icon: "wrench.and.screwdriver", color: 0x8FC7FF, what: "Build output and device symbols",
+         spotNames: ["Xcode DerivedData", "iOS DeviceSupport"], developer: true),
+]
+
+/// Folders inside app data that the app can recreate.
+func isRebuildable(_ name: String) -> Bool { cacheNames.contains(name) || name.lowercased() == "logs" }

@@ -5,9 +5,26 @@
 A small native macOS app that shows where disk space hides: app data in `~/Library/Application Support`, buried
 caches, `node_modules`, package manager stores, wallpaper videos and more. Biggest first, and you can open any folder.
 
+![Results: what can be cleared, in four cards](docs/results.png)
+
+| | |
+|---|---|
+| ![Start screen with the Scan button](docs/start.png) | ![App data: what each app keeps](docs/app-data.png) |
+| ![Developer: package caches and build folders](docs/developer.png) | ![Space map: folders as bubbles](docs/space-map.png) |
+
+<sub>Screenshots use sample data.</sub>
+
+- **Overview** scans, adds up what can be cleared, and clears what you tick.
+- **App data** shows what each app keeps in Application Support.
+- **Caches** and **Developer** list every item behind the totals.
+- **Space map** draws folders as bubbles sized by the space they use.
+- **More places** covers Downloads, Homebrew, Ollama and other spots.
+
+Each item has a label:
+
 - **Rebuildable**: apps or tools can recreate or download it again.
 - **Look first**: may hold your real data, so check before removing anything.
-- **View only**: Lantern shows the size but won't remove it. The description says what to use instead.
+- **View only**: Lantern shows the size but won't remove it (marked with a lock). The description says what to use instead.
 
 Items only ever go to the Trash, after you confirm. Lantern refuses anything outside its listed spots and Apple's own
 data. Space is freed when you empty the Trash. The only network use is checking GitHub for updates.

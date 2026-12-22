@@ -19,6 +19,8 @@ func selftest() {
     try! fm.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: outside)
     check(measure(root.path).bytes < 1_200_000, "hard links counted once, symlinks not followed")
 
+    try! fm.createDirectory(at: root.appendingPathComponent("com.apple.foo"), withIntermediateDirectories: true)
+    try! data.write(to: root.appendingPathComponent("com.apple.foo/c"))
     let open = Spot(name: "t", path: root.path, verdict: .review, why: "")
     let whole = Spot(name: "t", path: root.path, verdict: .safe, why: "", whole: true)
     let locked = Spot(name: "t", path: root.path, verdict: .viewOnly, why: "")
@@ -35,6 +37,19 @@ func selftest() {
     check(!canTrash(at("AddressBook"), in: open), "contacts refused")
     check(canTrash(nm, in: search) && !canTrash(at("p"), in: search), "search spot limited to matches")
     check(contents(of: root, in: search)?.map(\.label) == ["p/node_modules"], "search finds match")
+    check(kinds.flatMap(\.spots).count == kinds.flatMap(\.spotNames).count, "every card names real spots")
+    check(Set(kinds.flatMap(\.spotNames)) == Set(spots.filter { $0.verdict == .safe }.map(\.name)), "cards cover exactly the rebuildable spots")
+    check(clearable(open)?.contains { $0.label == "com.apple.foo" } == false, "protected items never offered")
+    let stop = StopToken(); stop.stop()
+    check(findDirs(["node_modules"], under: root, stop).isEmpty, "stop ends a scan")
+
+    let area = CGSize(width: 900, height: 540)
+    let circles = pack([8.7, 5.8, 3.6, 3.5, 2, 1.5, 1.3, 0.85, 0.5, 0], in: area)
+    check(circles.count == 10, "all bubbles placed")
+    for (i, a) in circles.enumerated() {
+        check(a.x - a.r >= 0 && a.y - a.r >= 0 && a.x + a.r <= area.width && a.y + a.r <= area.height, "bubble inside")
+        for b in circles[(i + 1)...] { check(hypot(a.x - b.x, a.y - b.y) >= a.r + b.r, "bubbles don't overlap") }
+    }
     check(Updater.isNewer("1.0.10", than: "1.0.9") && !Updater.isNewer("1.0", than: "1.0.0") && !Updater.isNewer("1.0.0", than: "1.1.0"), "version compare")
     print("selftest ok")
 }
